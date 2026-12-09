@@ -10,7 +10,10 @@
     <!-- Compact Mobile-First Header & Action Bar -->
     <div class="d-flex flex-column flex-md-row justify-content-between align-items-stretch align-items-md-center gap-2 mb-3">
         <div>
-            <h1 class="h4 fw-bold mb-0">Analytics Dashboard</h1>
+            <div class="d-flex flex-wrap align-items-center gap-2">
+                <h1 class="h4 fw-bold mb-0">Analytics Dashboard</h1>
+                <span id="collectionPointsPill" class="badge rounded-pill bg-secondary-subtle text-secondary-emphasis border border-secondary-subtle fw-semibold" style="font-size: 0.72rem;"></span>
+            </div>
             <p class="text-muted small mb-0 d-none d-sm-block">Bus performance and timing distributions</p>
         </div>
         <div class="d-flex flex-wrap align-items-center gap-2">
@@ -158,11 +161,11 @@
                 <h2 class="h6 fw-bold mb-0 text-uppercase text-secondary" style="letter-spacing: 0.04em;">Weekly Schedule (Mon–Fri)</h2>
             </div>
             <div class="btn-group btn-group-sm" role="group" aria-label="Timeline Style Toggle">
-                <input type="radio" class="btn-check" name="weeklyStyle" id="styleTrack" value="A" checked autocomplete="off">
-                <label class="btn btn-outline-primary px-3 py-1" for="styleTrack">Range Track</label>
-
-                <input type="radio" class="btn-check" name="weeklyStyle" id="styleDots" value="B" autocomplete="off">
+                <input type="radio" class="btn-check" name="weeklyStyle" id="styleDots" value="B" checked autocomplete="off">
                 <label class="btn btn-outline-primary px-3 py-1" for="styleDots">Dot Strip</label>
+
+                <input type="radio" class="btn-check" name="weeklyStyle" id="styleTrack" value="A" autocomplete="off">
+                <label class="btn btn-outline-primary px-3 py-1" for="styleTrack">Range Track</label>
             </div>
         </div>
 
@@ -173,10 +176,10 @@
                     <span style="width: 12px; height: 2px; background: currentColor; opacity: 0.5; display: inline-block;"></span> Min–Max
                 </span>
                 <span class="d-inline-flex align-items-center gap-1">
-                    <span style="width: 14px; height: 9px; background: rgba(67,97,238,0.25); border: 1px solid #4361ee; border-radius: 2px; display: inline-block;"></span> 5th–95th Safe Window
+                    <span style="width: 14px; height: 9px; background: rgba(67,97,238,0.25); border: 1px solid #4361ee; border-radius: 2px; display: inline-block;"></span> 5th–95th %ile Band
                 </span>
                 <span class="d-inline-flex align-items-center gap-1">
-                    <span style="width: 8px; height: 8px; border-radius: 50%; background: var(--text-color); display: inline-block;"></span> Average
+                    <span style="width: 8px; height: 8px; border-radius: 50%; background: var(--text-color); display: inline-block;"></span> Nominal (Avg)
                 </span>
             </div>
             <div class="text-secondary" id="wedScaleNote">
@@ -190,7 +193,7 @@
                 <div class="p-3 rounded-3 border h-100" style="background-color: var(--bg-color); border-color: var(--grid-color) !important;">
                     <div class="d-flex justify-content-between align-items-center mb-2 px-2">
                         <span class="fw-bold small text-uppercase text-morning">Morning Pick Up</span>
-                        <span class="text-secondary" style="font-size: 0.72rem;">5th–95th %ile</span>
+                        <span class="text-secondary" style="font-size: 0.72rem;">Min–Max Range</span>
                     </div>
                     <div id="weeklyMorningContainer"></div>
                 </div>
@@ -201,7 +204,7 @@
                 <div class="p-3 rounded-3 border h-100" style="background-color: var(--bg-color); border-color: var(--grid-color) !important;">
                     <div class="d-flex justify-content-between align-items-center mb-2 px-2">
                         <span class="fw-bold small text-uppercase text-afternoon">Afternoon Drop Off</span>
-                        <span class="text-secondary" style="font-size: 0.72rem;">5th–95th %ile</span>
+                        <span class="text-secondary" style="font-size: 0.72rem;">Min–Max Range</span>
                     </div>
                     <div id="weeklyAfternoonContainer"></div>
                 </div>
@@ -274,7 +277,7 @@
         let charts = [];
         let globalData = null;
         let pinRequired = false;
-        let currentWeeklyStyle = 'A';
+        let currentWeeklyStyle = 'B';
         let currentTrendMode = 'weekly';
         const dayOrder = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'];
         const shortDay = { Monday: 'Mon', Tuesday: 'Tue', Wednesday: 'Wed', Thursday: 'Thu', Friday: 'Fri' };
@@ -429,12 +432,14 @@
                             ${title}
                         </div>
                         <div class="h5 fw-bold mb-0 mt-1">
-                            Be ready by <span class="${accentText}">${formatMinutesToTime(stats.p5)}</span>
+                            Nominal <span class="${accentText}">${formatMinutesToTime(stats.avg)}</span>
+                        </div>
+                        <div class="text-secondary mt-1" style="font-size: 0.76rem;">
+                            Earliest <strong class="text-dark">${formatMinutesToTime(stats.min)}</strong> · Range <strong class="text-dark">${formatMinutesToTime(stats.min, false)}–${formatMinutesToTime(stats.max)}</strong>
                         </div>
                     </div>
-                    <div class="text-end" style="font-size: 0.76rem; line-height: 1.35;">
-                        <div class="text-secondary">Typical Avg: <strong class="text-dark">${formatMinutesToTime(stats.avg)}</strong></div>
-                        <div class="text-secondary">95% Latest: <strong class="text-dark">${formatMinutesToTime(stats.p95)}</strong></div>
+                    <div class="text-end" style="font-size: 0.76rem; line-height: 1.4;">
+                        <div class="text-secondary">Latest: <strong class="text-dark">${formatMinutesToTime(stats.max)}</strong></div>
                         <div class="text-secondary">Jitter: <strong class="text-dark">±${jitterVal ?? 0}m</strong></div>
                     </div>
                 </div>
@@ -442,21 +447,20 @@
                 <!-- Horizontal Gauge Track -->
                 <div class="timeline-track my-3" style="height: 36px;">
                     <div class="timeline-whisker" style="left: ${leftW}%; width: ${widthW}%;"></div>
-                    <div class="position-absolute rounded-2 ${boxClass} d-flex align-items-center justify-content-between px-1"
-                         style="top: 6px; height: 24px; left: ${leftBox}%; width: ${widthBox}%; font-size: 0.7rem; font-weight: 600;">
-                        <span>${formatMinutesToTime(stats.p5, false)}</span>
-                        ${widthBox > 18 ? `<span>${formatMinutesToTime(stats.p95, false)}</span>` : ''}
+                    <div class="position-absolute rounded-2 ${boxClass}"
+                         style="top: 6px; height: 24px; left: ${leftBox}%; width: ${widthBox}%;"
+                         title="5th–95th %ile band: ${formatMinutesToTime(stats.p5, false)}–${formatMinutesToTime(stats.p95)}">
                     </div>
                     <div class="position-absolute d-flex flex-column align-items-center"
                          style="top: -10px; left: ${avgPos}%; transform: translateX(-50%); z-index: 2;">
-                        <span class="badge bg-dark text-white px-1.5 py-0.5" style="font-size: 0.66rem;">Avg ${formatMinutesToTime(stats.avg, false)}</span>
+                        <span class="badge bg-dark text-white px-2 py-0" style="font-size: 0.66rem; line-height: 1.4;">${formatMinutesToTime(stats.avg, false)}</span>
                         <div style="width: 2px; height: 32px; background-color: var(--text-color);"></div>
                     </div>
                 </div>
 
                 <div class="d-flex justify-content-between text-secondary" style="font-size: 0.74rem;">
                     <span>Earliest: <strong>${formatMinutesToTime(stats.min)}</strong></span>
-                    <span>90% Window: <strong>${formatMinutesToTime(stats.p5, false)}–${formatMinutesToTime(stats.p95)}</strong></span>
+                    <span>Range: <strong>${formatMinutesToTime(stats.min, false)}–${formatMinutesToTime(stats.max)}</strong></span>
                     <span>Latest: <strong>${formatMinutesToTime(stats.max)}</strong></span>
                 </div>
             `;
@@ -514,10 +518,10 @@
                                      style="top: 5px; height: 16px; left: ${leftBox}%; width: ${widthBox}%;"></div>
                                 <div class="position-absolute rounded-circle ${dotClass} border border-white"
                                      style="width: 9px; height: 9px; top: 8.5px; left: calc(${avgPos}% - 4.5px); z-index: 2;"
-                                     title="Avg: ${formatMinutesToTime(stats.avg)}"></div>
+                                     title="Nominal: ${formatMinutesToTime(stats.avg)}"></div>
                             </div>
                             <div class="text-end fw-semibold font-monospace" style="width: 84px; font-size: 0.75rem;">
-                                ${formatMinutesToTime(stats.p5, false)}–${formatMinutesToTime(stats.p95, false)}
+                                ${formatMinutesToTime(stats.min, false)}–${formatMinutesToTime(stats.max, false)}
                             </div>
                         </div>
                     `;
@@ -537,8 +541,8 @@
                                     ${isWedEarly ? '<span class="badge bg-warning-subtle text-warning-emphasis ms-1" style="font-size:0.62rem;">Early Dismissal</span>' : ''}
                                 </span>
                                 <span class="text-secondary">
-                                    Window: <strong class="${accentText}">${formatMinutesToTime(stats.p5, false)}–${formatMinutesToTime(stats.p95)}</strong>
-                                    · Avg: <strong class="text-dark">${formatMinutesToTime(stats.avg, false)}</strong>
+                                    Range: <strong class="${accentText}">${formatMinutesToTime(stats.min, false)}–${formatMinutesToTime(stats.max)}</strong>
+                                    · Nominal: <strong class="text-dark">${formatMinutesToTime(stats.avg, false)}</strong>
                                 </span>
                             </div>
                             <div class="timeline-track" style="height: 20px;">
@@ -547,7 +551,7 @@
                                 ${dotsHtml}
                                 <div class="position-absolute rounded-circle bg-dark border border-white"
                                      style="width: 9px; height: 9px; top: 5.5px; left: calc(${avgPos}% - 4.5px); z-index: 2;"
-                                     title="Avg: ${formatMinutesToTime(stats.avg)}"></div>
+                                     title="Nominal: ${formatMinutesToTime(stats.avg)}"></div>
                             </div>
                         </div>
                     `;
@@ -562,7 +566,7 @@
                     <div class="flex-grow-1 d-flex justify-content-between px-1">
                         ${ticks.map(t => `<span>${t}</span>`).join('')}
                     </div>
-                    ${currentWeeklyStyle === 'A' ? '<div style="width: 84px;" class="text-end">Window</div>' : ''}
+                    ${currentWeeklyStyle === 'A' ? '<div style="width: 84px;" class="text-end">Range</div>' : ''}
                 </div>
             </div>`;
 
@@ -585,6 +589,14 @@
             const afternoonTitle = document.getElementById('afternoonTrendTitle');
             const morningBadge = document.getElementById('morningDriftBadge');
             const afternoonBadge = document.getElementById('afternoonDriftBadge');
+
+            const amCount = data.chronological_data?.departures?.length || 0;
+            const pmCount = data.chronological_data?.arrivals?.length || 0;
+            const totalCount = amCount + pmCount;
+            const pointsPill = document.getElementById('collectionPointsPill');
+            if (pointsPill) {
+                pointsPill.textContent = `${totalCount} pts · ${amCount} AM / ${pmCount} PM`;
+            }
 
             const departuresByDay = data.box_plot_data?.departures || {};
             const arrivalsByDay = data.box_plot_data?.arrivals || {};
@@ -932,6 +944,14 @@
             const wedBadge = document.getElementById('wednesdayHeroBadge');
             if (wedBadge) {
                 wedBadge.classList.toggle('invisible', !isWednesday);
+            }
+
+            const amCount = data.chronological_data?.departures?.length || 0;
+            const pmCount = data.chronological_data?.arrivals?.length || 0;
+            const totalCount = amCount + pmCount;
+            const pointsPill = document.getElementById('collectionPointsPill');
+            if (pointsPill) {
+                pointsPill.textContent = `${totalCount} pts · ${amCount} AM / ${pmCount} PM`;
             }
 
             const departuresByDay = data.box_plot_data?.departures || {};
